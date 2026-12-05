@@ -84,3 +84,57 @@ def test_state_length():
     })
 
     assert len(state) == 2
+
+
+def test_state_deeply_freezes_input_containers():
+    original = {
+        "metrics": {"score": 10},
+        "tags": ["one", "two"],
+    }
+    state = State(original)
+
+    original["metrics"]["score"] = 99
+    original["tags"].append("three")
+
+    assert state.get("metrics")["score"] == 10
+    assert state.get("tags") == ("one", "two")
+
+
+def test_state_nested_values_cannot_be_mutated():
+    state = State({"metrics": {"score": 10}, "tags": ["one"]})
+
+    try:
+        state.get("metrics")["score"] = 99
+    except TypeError:
+        pass
+    else:
+        raise AssertionError("Nested mappings must be immutable.")
+
+    try:
+        state.get("tags").append("two")
+    except AttributeError:
+        pass
+    else:
+        raise AssertionError("Nested sequences must be immutable.")
+
+    assert state.get("metrics")["score"] == 10
+    assert state.get("tags") == ("one",)
+
+
+def test_state_to_dict_returns_detached_deep_mutable_copy():
+    state = State({"metrics": {"score": 10}, "tags": ["one"]})
+    values = state.to_dict()
+
+    values["metrics"]["score"] = 99
+    values["tags"].append("two")
+
+    assert state.get("metrics")["score"] == 10
+    assert state.get("tags") == ("one",)
+
+
+def test_state_with_value_does_not_mutate_original_nested_state():
+    state = State({"metrics": {"score": 10}})
+    updated = state.with_value("metrics", {"score": 20})
+
+    assert state.get("metrics")["score"] == 10
+    assert updated.get("metrics")["score"] == 20
