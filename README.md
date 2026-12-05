@@ -125,3 +125,7 @@ ACFA/
 ├── LICENSE
 ├── README.md
 └── RELEASE
+
+## Core governance
+
+The ACFA v1.0 core is governed by the [Core Governance Contract](docs/core-governance-contract.md). Integrations may use the published API and supply domain-specific inputs, but must not silently redefine ACFA semantics. The executable boundary checks live in `tests/test_core_contract.py`.
