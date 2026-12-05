@@ -4,15 +4,14 @@ ACFA - Metrics
 
 Metrics for measuring state and transition behavior in ACFA.
 
-Metrics describe observable properties of the system.
-They do not interpret those properties as intelligence,
-consciousness, emotion, or any other domain-specific concept.
+Metrics describe observable properties of the system. They do not interpret
+those properties as intelligence, consciousness, emotion, or other concepts.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import sqrt
+from math import hypot, isfinite
 from typing import Any
 
 from .state import State
@@ -21,20 +20,7 @@ from .transition import Transition
 
 @dataclass(frozen=True, slots=True)
 class TransitionMetrics:
-    """
-    Measurable properties of a State transition.
-
-    Attributes
-    ----------
-    changed_count:
-        Number of state variables that changed.
-    source_size:
-        Number of variables in the source state.
-    target_size:
-        Number of variables in the target state.
-    change_ratio:
-        Fraction of involved variables that changed.
-    """
+    """Measurable properties of a State transition."""
 
     changed_count: int
     source_size: int
@@ -43,21 +29,10 @@ class TransitionMetrics:
 
 
 def transition_metrics(transition: Transition) -> TransitionMetrics:
-    """
-    Calculate basic metrics for a transition.
-    """
+    """Calculate basic metrics for a transition."""
     changed_count = len(transition.changed_keys())
-
-    total_keys = len(
-        set(transition.source.values)
-        | set(transition.target.values)
-    )
-
-    change_ratio = (
-        changed_count / total_keys
-        if total_keys > 0
-        else 0.0
-    )
+    total_keys = len(set(transition.source.values) | set(transition.target.values))
+    change_ratio = changed_count / total_keys if total_keys else 0.0
 
     return TransitionMetrics(
         changed_count=changed_count,
@@ -67,26 +42,15 @@ def transition_metrics(transition: Transition) -> TransitionMetrics:
     )
 
 
-def numeric_distance(
-    source: State,
-    target: State,
-) -> float:
+def numeric_distance(source: State, target: State) -> float:
     """
-    Calculate Euclidean distance between shared numeric state values.
+    Calculate Euclidean distance between shared finite numeric state values.
 
-    Non-numeric values are ignored.
-
-    Returns
-    -------
-    float
-        Euclidean distance between numeric variables shared by both states.
+    Non-numeric values are ignored. Non-finite numeric inputs or an
+    unrepresentable distance raise ValueError instead of returning NaN/inf.
     """
-    squared_distance = 0.0
-
-    shared_keys = (
-        set(source.values)
-        & set(target.values)
-    )
+    distance = 0.0
+    shared_keys = set(source.values) & set(target.values)
 
     for key in shared_keys:
         source_value = source.values[key]
@@ -98,31 +62,34 @@ def numeric_distance(
             and not isinstance(source_value, bool)
             and not isinstance(target_value, bool)
         ):
-            difference = float(target_value) - float(source_value)
-            squared_distance += difference * difference
+            source_number = float(source_value)
+            target_number = float(target_value)
+            if not isfinite(source_number) or not isfinite(target_number):
+                raise ValueError(f"Non-finite numeric state value for key '{key}'.")
 
-    return sqrt(squared_distance)
+            distance = hypot(distance, target_number - source_number)
+            if not isfinite(distance):
+                raise ValueError("Numeric distance is not finite.")
+
+    return distance
 
 
-def state_delta(
-    source: State,
-    target: State,
-) -> dict[str, Any]:
+def state_delta(source: State, target: State) -> dict[str, Any]:
     """
-    Return the changed values between two states.
+    Return added, removed, or changed values between two states.
 
-    Only variables whose values differ are included.
+    A missing key is represented by None in the returned value pair; the
+    presence of the key in the delta indicates that an addition/removal
+    occurred even when the actual value is also None.
     """
-    keys = (
-        set(source.values)
-        | set(target.values)
-    )
+    keys = set(source.values) | set(target.values)
 
     return {
-        key: (
-            source.values.get(key),
-            target.values.get(key),
-        )
+        key: (source.values.get(key), target.values.get(key))
         for key in keys
-        if source.values.get(key) != target.values.get(key)
+        if (
+            key not in source.values
+            or key not in target.values
+            or source.values[key] != target.values[key]
+        )
     }

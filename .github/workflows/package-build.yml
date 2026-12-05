@@ -1,0 +1,40 @@
+name: ACFA package build
+
+on:
+  push:
+    branches:
+      - main
+      - packaging/python-distribution-v1.0.0
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout ACFA
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install editable package with developer tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Run ACFA tests
+        env:
+          PYTHONPATH: python
+        run: python -m pytest -q
+
+      - name: Build source and wheel distributions
+        run: python -m build
+
+      - name: Install built wheel and verify public API
+        run: |
+          python -m pip install --force-reinstall dist/*.whl
+          python -c "from acfa import State, Transition, transition_metrics, __version__; assert __version__ == '1.0.0'; print('ACFA package import passed')"

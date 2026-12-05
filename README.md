@@ -41,6 +41,33 @@ The project focuses on:
 
 ---
 
+## Python installation
+
+The reference Python implementation is packaged as `acfa-core` and exposes
+the import namespace `acfa`. Python 3.11 or newer is required.
+
+Install from a local clone:
+
+```bash
+python -m pip install .
+```
+
+Minimal usage:
+
+```python
+from acfa import State, Transition, transition_metrics
+
+source = State({"value": 1})
+target = State({"value": 2})
+transition = Transition(source=source, target=target)
+
+print(transition_metrics(transition))
+```
+
+The core has no runtime dependency on Nunaye, memory systems, LLMs, web
+services or user interfaces. It remains an independent state-transition
+framework.
+
 ## Core Components
 
 The ACFA core consists of:
@@ -98,3 +125,7 @@ ACFA/
 ├── LICENSE
 ├── README.md
 └── RELEASE
+
+## Core governance
+
+The ACFA v1.0 core is governed by the [Core Governance Contract](docs/core-governance-contract.md). Integrations may use the published API and supply domain-specific inputs, but must not silently redefine ACFA semantics. The executable boundary checks live in `tests/test_core_contract.py`.
